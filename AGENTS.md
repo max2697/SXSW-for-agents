@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Purpose
-This repository publishes an agent-first SXSW 2026 schedule on Cloudflare Pages at https://sxsw.0fn.net.
+This repository publishes an agent-first SXSW 2027 schedule on Cloudflare Pages at https://sxsw.0fn.net.
 All data access is through a query API — no bulk downloads.
 
 ---
@@ -24,7 +24,7 @@ GET https://sxsw.0fn.net/api/openapi.json
 | `GET /api/events/{event_id}` | Single event by ID. |
 | `GET /api/shortlist?topic=&per_day=` | Ranked daily shortlist by topic. |
 | `GET /api/health` | Health check and current index timestamp. |
-| `GET /api/dates` | Festival dates with event counts. |
+| `GET /api/dates` | Festival dates with event counts, plus the number of undated events. |
 | `GET /api/venues?name=` | Venue list, optionally filtered. |
 | `GET /api/categories` | All categories with counts. |
 | `GET /api/contributors?name=` | Speaker/artist search. |
@@ -33,7 +33,7 @@ GET https://sxsw.0fn.net/api/openapi.json
 
 | Param | Type | Example | Description |
 |---|---|---|---|
-| `date` | string | `2026-03-14` | Exact date match. |
+| `date` | string | `2027-03-15` | Exact date match. |
 | `category` | string | `Mentor Session` | Partial match on format label. **Not a topic** — values are Panel, Rock, Mentor Session, etc. Use `/api/categories` for the full list. |
 | `venue` | string | `Hilton` | Partial match on venue name. |
 | `type` | string | `panel` | Exact match on `event_type`. |
@@ -46,8 +46,8 @@ GET https://sxsw.0fn.net/api/openapi.json
 ### Example queries
 
 ```
-# AI sessions on March 14 (topic search)
-GET /api/events?date=2026-03-14&q=artificial+intelligence&type=panel
+# AI sessions on March 15 (topic search)
+GET /api/events?date=2027-03-15&q=artificial+intelligence&type=panel
 
 # All sessions at the Hilton
 GET /api/events?venue=Hilton
@@ -56,10 +56,10 @@ GET /api/events?venue=Hilton
 GET /api/contributors?name=Carmen+Simon
 
 # Full-text search
-GET /api/events?q=climate+tech&date=2026-03-15
+GET /api/events?q=climate+tech&date=2027-03-16
 
 # Single event
-GET /api/events/PP1162244
+GET /api/events/PP1167333
 
 # Ranked daily shortlist
 GET /api/shortlist?topic=ai-developer-tooling&per_day=5
@@ -75,15 +75,15 @@ GET /api/shortlist?topic=ai-developer-tooling&per_day=5
   "count": 7,
   "results": [
     {
-      "event_id": "PP1162244",
-      "name": "The New Lab Partner: AI and Future Scientific Discovery",
-      "date": "2026-03-14",
-      "start_time": "2026-03-14T10:00:00.000-05:00",
-      "end_time": "2026-03-14T11:00:00.000-05:00",
+      "event_id": "PP1167333",
+      "name": "7 Lies Our Brains Tell Us About AI (And What To Do About It)",
+      "date": "2027-03-15",
+      "start_time": "2027-03-15T10:00:00.000-05:00",
+      "end_time": "2027-03-15T11:00:00.000-05:00",
       "event_type": "panel",
       "category": "Panel",
       "reservable": false,
-      "official_url": "https://schedule.sxsw.com/2026/events/PP1162244",
+      "official_url": "https://schedule.sxsw.com/2027/events/PP1167333",
       "credentials": [{ "type": "interactive", "name": "Interactive Badge" }],
       "status": "active",
       "venue": { "id": "V0372", "name": "Salon D", "lat": 30.2651364, "lon": -97.7381904 },
@@ -111,7 +111,8 @@ GET /api/shortlist?topic=ai-developer-tooling&per_day=5
 
 - Primary ID: `event_id`
 - Date field: `date` (YYYY-MM-DD)
-- Festival year: `2026`
+- `date`, `start_time` and `end_time` are `null` until SXSW announces them. A `date=` filter excludes those events; `/api/dates` reports how many there are in `undated_event_count`, and `/api/shortlist` groups them under `date: null`.
+- Festival year: `2027` (March 15–21, 2027)
 - Timestamps: America/Chicago (UTC-5 during festival)
 - `event_type` values: `panel`, `showcase`, `screening`, `networking`, `party`, `activation`, `exhibition`, `comedy_event`, `lounge`, `special_event`, `registration`
 - `contributors` contains speakers, artists, and performers (`name` + `type`)
@@ -152,5 +153,5 @@ npm run verify
 
 ## Source of Truth
 
-- Official SXSW schedule: `POST https://schedule.sxsw.com/2026/search`
-- Individual events: `GET https://schedule.sxsw.com/api/web/2026/events/{event_id}`
+- Official SXSW schedule: `POST https://schedule.sxsw.com/2027/search`
+- Individual events: `GET https://schedule.sxsw.com/api/web/2027/events/{event_id}`

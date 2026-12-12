@@ -9,7 +9,15 @@ const SITE_URL = String(process.env.SITE_URL || "https://sxsw.0fn.net").replace(
 );
 const REPOSITORY_URL = "https://github.com/max2697/SXSW-for-agents";
 const BUILD_MODE = String(process.env.BUILD_MODE || "refresh").trim().toLowerCase();
-const YEAR = Number(process.env.SXSW_YEAR || 2026);
+// Refresh builds use SXSW_YEAR. Site builds switch to the committed snapshot's year
+// so pages never link to a different festival than the data they render.
+let YEAR = Number(process.env.SXSW_YEAR || 2027);
+
+// Official festival dates. Published long before individual sessions get a date.
+const FESTIVAL_DATES = {
+  2026: { start: "2026-03-12", end: "2026-03-18" },
+  2027: { start: "2027-03-15", end: "2027-03-21" }
+};
 const CONCURRENCY = Number(process.env.CONCURRENCY || 8);
 const RETRIES = Number(process.env.RETRIES || 4);
 const SCHEMA_VERSION = "1.1.0";
@@ -19,7 +27,57 @@ const STALE_AFTER_HOURS = Number(process.env.STALE_AFTER_HOURS || 96);
 const OUTPUT_DIR = "public";
 
 const USER_AGENT =
-  "sxsw-2026-agent-schedule-exporter/1.0 (+https://schedule.sxsw.com)";
+  "sxsw-agent-schedule-exporter/1.0 (+https://schedule.sxsw.com)";
+
+// Real values from the current snapshot, used in docs and example URLs.
+let EXAMPLES = { date: null, eventId: null, contributor: null };
+
+function pickExamples(events) {
+  const dates = [...new Set(events.map((event) => event.date).filter(Boolean))].sort();
+  const sample = events
+    .filter((event) => event.event_type === "panel" && event.contributors?.[0]?.name)
+    .sort((a, b) => eventId(a).localeCompare(eventId(b)))[0];
+  return {
+    date: dates[Math.min(2, dates.length - 1)] || FESTIVAL_DATES[YEAR]?.start || `${YEAR}-03-15`,
+    eventId: sample ? eventId(sample) : eventId(events[0]),
+    contributor: sample?.contributors[0].name || "Smith"
+  };
+}
+
+function exampleContributorParam() {
+  return encodeURIComponent(EXAMPLES.contributor).replace(/%20/g, "+");
+}
+
+function festivalDatesLabel() {
+  const range = FESTIVAL_DATES[YEAR];
+  if (!range) {
+    return String(YEAR);
+  }
+  const month = (date) =>
+    new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(new Date(date));
+  const day = (date) => Number(date.slice(8));
+  const end =
+    month(range.start) === month(range.end) ? day(range.end) : `${month(range.end)} ${day(range.end)}`;
+  return `${month(range.start)} ${day(range.start)}–${end}, ${YEAR}`;
+}
+
+/** "Saturday March 20" for the first given weekday (0 = Sunday) of the festival. */
+function festivalWeekdayLabel(weekday) {
+  const date = new Date(FESTIVAL_DATES[YEAR]?.start || `${YEAR}-03-15`);
+  while (date.getUTCDay() !== weekday) {
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+  const part = (options) => new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(date);
+  return `${part({ weekday: "long" })} ${part({ month: "long", day: "numeric" })}`;
+}
+
+function undatedEventsNote(manifest) {
+  const undated = manifest.stats.undated_event_count || 0;
+  if (undated === 0) {
+    return "";
+  }
+  return `${undated} of ${manifest.stats.event_count} events have no date or time yet because SXSW has not announced them. Their date, start_time and end_time are null.`;
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -293,7 +351,7 @@ function absoluteUrl(path) {
 
 function formatDateLabel(date) {
   if (date === "unknown") {
-    return "Unknown Date";
+    return "Date TBA";
   }
 
   const parsed = new Date(`${date}T00:00:00`);
@@ -853,6 +911,7 @@ function renderLandingPage(manifest, dateSummaries) {
   <p>Human-browsable schedule with a query API for AI agents and chatbots. Built for people, LLMs, and automation workflows.</p>
   <p class="meta"><strong>Freshness:</strong> ${escapeHtml(manifest.freshness?.data_staleness?.status || "unknown")} | Source snapshot: ${escapeHtml(manifest.freshness?.source_snapshot_at || "n/a")} | Next refresh: ${escapeHtml(manifest.freshness?.expected_next_refresh_by || "n/a")}</p>
   <p class="meta">Events: <strong>${manifest.stats.event_count}</strong> | Generated: ${escapeHtml(manifest.generated_at)}</p>
+  ${undatedEventsNote(manifest) ? `<p class="meta"><strong>Festival dates: ${festivalDatesLabel()}.</strong> ${escapeHtml(undatedEventsNote(manifest))}</p>` : ""}
   <p><a class="button" href="/schedule/index.html">Browse Full Schedule</a></p>
 </section>
 
@@ -883,13 +942,13 @@ I'm interested in AI, startups, and music technology. Build me a personal schedu
   <h3>Plan a single day</h3>
   <div class="prompt-block">
     <button class="button copy-prompt" type="button" data-target="prompt-h4">Copy</button>
-    <pre id="prompt-h4">Using the SXSW ${year} schedule at ${escapeHtml(base)}, plan my Saturday March 14. I like panels and keynotes about AI, product design, or the music industry. Suggest a realistic schedule with no overlaps — include times, venues, and links.</pre>
+    <pre id="prompt-h4">Using the SXSW ${year} schedule at ${escapeHtml(base)}, plan my ${festivalWeekdayLabel(6)}. I like panels and keynotes about AI, product design, or the music industry. Suggest a realistic schedule with no overlaps — include times, venues, and links.</pre>
   </div>
 
   <h3>Find something to do tonight</h3>
   <div class="prompt-block">
     <button class="button copy-prompt" type="button" data-target="prompt-h5">Copy</button>
-    <pre id="prompt-h5">Using the SXSW ${year} schedule at ${escapeHtml(base)}, what are the best music showcases and parties happening on Friday March 13? I prefer indie rock and electronic. List options with venue, start time, and a link.</pre>
+    <pre id="prompt-h5">Using the SXSW ${year} schedule at ${escapeHtml(base)}, what are the best music showcases and parties happening on ${festivalWeekdayLabel(5)}? I prefer indie rock and electronic. List options with venue, start time, and a link.</pre>
   </div>
 </section>
 
@@ -918,8 +977,8 @@ Return all results as a table: date, start_time, name, venue, official_url. Sort
   <h3>Speaker session lookup</h3>
   <div class="prompt-block">
     <button class="button copy-prompt" type="button" data-target="prompt-a3">Copy</button>
-    <pre id="prompt-a3">Fetch ${escapeHtml(base)}api/contributors?name=Carmen+Simon
-For each matching contributor, note their sessions. Then fetch ${escapeHtml(base)}api/events?contributor=Carmen+Simon
+    <pre id="prompt-a3">Fetch ${escapeHtml(base)}api/contributors?name=${exampleContributorParam()}
+For each matching contributor, note their sessions. Then fetch ${escapeHtml(base)}api/events?contributor=${exampleContributorParam()}
 Return: date, start_time, session name, venue, official_url.</pre>
   </div>
 
@@ -949,10 +1008,10 @@ Return all sessions at venues matching "Hilton", grouped by date. Include start_
   <ul class="flat">
     <li><a href="/api/openapi.json"><code>/api/openapi.json</code></a> — OpenAPI spec (import into ChatGPT, Claude, LangChain)</li>
     <li><code>${escapeHtml(base)}api/shortlist?topic=ai-developer-tooling&amp;per_day=5</code> — ranked daily shortlist</li>
-    <li><code>${escapeHtml(base)}api/events?date=2026-03-14&amp;q=AI&amp;q_mode=any&amp;limit=200</code> — topic search on a day</li>
+    <li><code>${escapeHtml(base)}api/events?date=${EXAMPLES.date}&amp;q=AI&amp;q_mode=any&amp;limit=200</code> — topic search on a day</li>
     <li><code>${escapeHtml(base)}api/events?venue=Hilton&amp;type=panel</code> — venue + format filter</li>
-    <li><code>${escapeHtml(base)}api/events?contributor=Carmen+Simon</code> — sessions by speaker</li>
-    <li><code>${escapeHtml(base)}api/events/PP1162244</code> — single event by ID</li>
+    <li><code>${escapeHtml(base)}api/events?contributor=${exampleContributorParam()}</code> — sessions by speaker</li>
+    <li><code>${escapeHtml(base)}api/events/${EXAMPLES.eventId}</code> — single event by ID</li>
     <li><a href="/api/dates"><code>/api/dates</code></a> — festival dates with event counts</li>
     <li><a href="/api/venues"><code>/api/venues</code></a> — venue lookup</li>
     <li><a href="/api/categories"><code>/api/categories</code></a> — format labels (Panel, Rock, Mentor Session…)</li>
@@ -1300,7 +1359,7 @@ Sitemap: ${absoluteUrl("/sitemap.xml")}
 function renderLlmsTxt(manifest) {
   return `# SXSW ${manifest.festival_year} Agent-First Schedule
 
-> ${manifest.stats.event_count} events across March 12–18, ${manifest.festival_year}. Sourced daily from schedule.sxsw.com.
+> ${manifest.stats.event_count} events, festival dates ${festivalDatesLabel()}. Sourced daily from schedule.sxsw.com.${undatedEventsNote(manifest) ? `\n>\n> ${undatedEventsNote(manifest)}` : ""}
 
 ## Query API (Use This)
 
@@ -1308,15 +1367,15 @@ A search API returns filtered results in <10 KB. No bulk downloads.
 
 - [OpenAPI spec](${absoluteUrl("/api/openapi.json")}) — import into ChatGPT, Claude, LangChain, or any OpenAPI-aware agent
 - \`${absoluteUrl("/api/shortlist?topic=ai-developer-tooling&per_day=5")}\` — one-call daily shortlist for agentic search
-- \`${absoluteUrl("/api/events?date=2026-03-14&q=AI&q_mode=any&limit=200")}\` — broad topic search on a specific day
-- \`${absoluteUrl("/api/events?date=2026-03-14&q=AI+developer+tooling&q_mode=all&limit=200")}\` — strict all-term matching
+- \`${absoluteUrl(`/api/events?date=${EXAMPLES.date}&q=AI&q_mode=any&limit=200`)}\` — broad topic search on a specific day
+- \`${absoluteUrl(`/api/events?date=${EXAMPLES.date}&q=AI+developer+tooling&q_mode=all&limit=200`)}\` — strict all-term matching
 - \`${absoluteUrl("/api/events?venue=Hilton&type=panel")}\` — venue + format filter
-- \`${absoluteUrl("/api/events?contributor=Carmen+Simon")}\` — find sessions by speaker/artist
-- \`${absoluteUrl("/api/events/PP1162244")}\` — single event by ID
+- \`${absoluteUrl(`/api/events?contributor=${exampleContributorParam()}`)}\` — find sessions by speaker/artist
+- \`${absoluteUrl(`/api/events/${EXAMPLES.eventId}`)}\` — single event by ID
 - \`${absoluteUrl("/api/dates")}\` — festival dates with event counts
 - \`${absoluteUrl("/api/venues?name=Hilton")}\` — venue lookup
 - \`${absoluteUrl("/api/categories")}\` — all categories (format labels: Panel, Rock, Mentor Session, etc.)
-- \`${absoluteUrl("/api/contributors?name=Simon")}\` — speaker/artist search
+- \`${absoluteUrl(`/api/contributors?name=${exampleContributorParam()}`)}\` — speaker/artist search
 - \`${absoluteUrl("/api/health")}\` — health + current index timestamp
 
 Note: \`category\` is a format label (Panel, Rock, Mentor Session…), not a topic. Use \`q=\` with \`q_mode=\` for topic search. If a strict query returns zero, retry with \`q=AI&q_mode=any\`.
@@ -1375,6 +1434,7 @@ function stripRecordSignature(event) {
 async function readPreviousBuildState() {
   let previousGeneratedAt = null;
   let previousInterfaceVersion = null;
+  let previousFestivalYear = null;
   let baselineResetReason = null;
   const previousEventsById = new Map();
 
@@ -1385,6 +1445,7 @@ async function readPreviousBuildState() {
       const parsedManifest = JSON.parse(manifestRaw);
       previousGeneratedAt = parsedManifest?.generated_at || null;
       previousInterfaceVersion = parsedManifest?.agent_interface?.version || null;
+      previousFestivalYear = parsedManifest?.festival_year || null;
     }
 
     const ndjsonRaw = await readFile(`${OUTPUT_DIR}/agent-schedule.v1.ndjson`, "utf8").catch(() => null);
@@ -1410,6 +1471,15 @@ async function readPreviousBuildState() {
       previousGeneratedAt: null,
       previousInterfaceVersion,
       baselineResetReason,
+      previousEventsById: new Map()
+    };
+  }
+
+  if (previousFestivalYear && previousFestivalYear !== YEAR) {
+    return {
+      previousGeneratedAt: null,
+      previousInterfaceVersion,
+      baselineResetReason: `Festival year changed from ${previousFestivalYear} to ${YEAR}; baseline reset.`,
       previousEventsById: new Map()
     };
   }
@@ -1558,6 +1628,21 @@ function buildCompatibilityPolicy() {
   };
 }
 
+/**
+ * SXSW strips dates from its API once a festival is over. Keep the last dated
+ * snapshot instead of replacing it with one that has no schedule.
+ */
+async function assertDatesNotLost(events) {
+  const raw = await readFile(`${OUTPUT_DIR}/schedule.manifest.json`, "utf8").catch(() => null);
+  const previous = raw ? JSON.parse(raw) : null;
+  const hadDates = previous?.festival_year === YEAR && Boolean(previous.stats?.date_range?.start);
+  if (hadDates && !events.some((event) => event.date)) {
+    throw new Error(
+      `SXSW ${YEAR} source no longer returns event dates; keeping the previous dated snapshot`
+    );
+  }
+}
+
 function buildDateSummaries(groupedByDate) {
   const dateSummaries = [];
   for (const [date, events] of groupedByDate.entries()) {
@@ -1585,6 +1670,8 @@ async function loadPublishedSnapshotForSiteBuild() {
   const manifest = JSON.parse(manifestRaw);
   const full = JSON.parse(gunzipSync(fullRaw).toString("utf8"));
   const detailedEvents = Array.isArray(full.events) ? full.events.slice().sort(byStartTime) : [];
+  YEAR = Number(manifest.festival_year || YEAR);
+  EXAMPLES = pickExamples(detailedEvents);
   const groupedByDate = groupByDate(detailedEvents);
   const dateSummaries = buildDateSummaries(groupedByDate);
 
@@ -1702,8 +1789,8 @@ async function writeSiteArtifacts({ manifest, groupedByDate, dateSummaries, chan
         health: absoluteUrl("/api/health"),
         dates: absoluteUrl("/api/dates"),
         shortlist_ai_developer_tooling: absoluteUrl("/api/shortlist?topic=ai-developer-tooling&per_day=5"),
-        events_ai_any: absoluteUrl("/api/events?date=2026-03-14&q=AI&q_mode=any&limit=200"),
-        events_ai_dev_tooling_all: absoluteUrl("/api/events?date=2026-03-14&q=AI+developer+tooling&q_mode=all&limit=200")
+        events_ai_any: absoluteUrl(`/api/events?date=${EXAMPLES.date}&q=AI&q_mode=any&limit=200`),
+        events_ai_dev_tooling_all: absoluteUrl(`/api/events?date=${EXAMPLES.date}&q=AI+developer+tooling&q_mode=all&limit=200`)
       },
       note: "Query API returns filtered results <10 KB. No bulk download needed for most queries."
     },
@@ -1748,9 +1835,9 @@ async function writeSiteArtifacts({ manifest, groupedByDate, dateSummaries, chan
 
 async function main() {
   if (BUILD_MODE === "site") {
-    console.log(`Building website from committed data snapshot (SXSW ${YEAR})...`);
     const { manifest, groupedByDate, dateSummaries, changeRecords } =
       await loadPublishedSnapshotForSiteBuild();
+    console.log(`Building website from committed data snapshot (SXSW ${YEAR})...`);
     const pageCount = await writeSiteArtifacts({
       manifest,
       groupedByDate,
@@ -1786,7 +1873,9 @@ async function main() {
   console.log(`Collected ${eventIds.length} event IDs from /${YEAR}/search`);
   const { success: detailedEvents, failed: failedEventIds } = await fetchEventDetails(eventIds);
 
+  await assertDatesNotLost(detailedEvents);
   detailedEvents.sort(byStartTime);
+  EXAMPLES = pickExamples(detailedEvents);
 
   const fields = collectFieldStats(detailedEvents);
   const dateRange = toIsoDayRange(detailedEvents);
@@ -1873,6 +1962,7 @@ async function main() {
     schema_version: SCHEMA_VERSION,
     generated_at: generatedAt,
     festival_year: YEAR,
+    festival_dates: FESTIVAL_DATES[YEAR] || null,
     source: {
       system: "Official SXSW schedule website",
       base_url: BASE_URL,
@@ -1885,6 +1975,7 @@ async function main() {
       event_count: detailedEvents.length,
       field_count: fields.length,
       failed_event_ids: failedEventIds,
+      undated_event_count: detailedEvents.filter((event) => !event.date).length,
       date_range: dateRange
     },
     fields,
@@ -1904,6 +1995,7 @@ async function main() {
     schema_version: fullSchedule.schema_version,
     generated_at: fullSchedule.generated_at,
     festival_year: fullSchedule.festival_year,
+    festival_dates: fullSchedule.festival_dates,
     source: fullSchedule.source,
     freshness,
     compatibility,
@@ -1956,8 +2048,8 @@ async function main() {
         health: absoluteUrl("/api/health"),
         dates: absoluteUrl("/api/dates"),
         shortlist_ai_developer_tooling: absoluteUrl("/api/shortlist?topic=ai-developer-tooling&per_day=5"),
-        events_ai_any: absoluteUrl("/api/events?date=2026-03-14&q=AI&q_mode=any&limit=200"),
-        events_ai_dev_tooling_all: absoluteUrl("/api/events?date=2026-03-14&q=AI+developer+tooling&q_mode=all&limit=200")
+        events_ai_any: absoluteUrl(`/api/events?date=${EXAMPLES.date}&q=AI&q_mode=any&limit=200`),
+        events_ai_dev_tooling_all: absoluteUrl(`/api/events?date=${EXAMPLES.date}&q=AI+developer+tooling&q_mode=all&limit=200`)
       },
       note: "Query API returns filtered results <10 KB. No bulk download needed for most queries."
     },

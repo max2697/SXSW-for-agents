@@ -1,5 +1,5 @@
 /**
- * SXSW 2026 Schedule API — Cloudflare Worker
+ * SXSW Schedule API — Cloudflare Worker
  *
  * Serves filtered query results from the full schedule snapshot (schedule.json.gz)
  * hosted on the same Cloudflare Pages origin. Agents use this API directly.
@@ -77,14 +77,14 @@ const SLIM_FIELDS = [
   "credentials", "status",
 ];
 
-function slimEvent(event) {
+function slimEvent(event, year) {
   const slim = {};
   for (const field of SLIM_FIELDS) {
     slim[field] = event[field] ?? null;
   }
   // official_url is not stored in the full export; derive it from event_id
   const id = event.event_id || event.id || null;
-  slim.official_url = id ? `https://schedule.sxsw.com/2026/events/${encodeURIComponent(id)}` : null;
+  slim.official_url = id ? `https://schedule.sxsw.com/${year}/events/${encodeURIComponent(id)}` : null;
   slim.venue = event.venue
     ? { id: event.venue.id ?? null, name: event.venue.name ?? null, lat: event.venue.lat ?? null, lon: event.venue.lon ?? null }
     : null;
@@ -107,9 +107,10 @@ async function getSnapshot(env) {
   const ds = new DecompressionStream("gzip");
   const text = await new Response(res.body.pipeThrough(ds)).text();
   const data = JSON.parse(text);
-  _cache = (data.events || []).map(slimEvent);
+  _cache = (data.events || []).map((event) => slimEvent(event, data.festival_year));
   _cacheMeta = {
-    festival_year: data.festival_year || 2026,
+    festival_year: data.festival_year,
+    festival_dates: data.festival_dates || null,
     event_count: data.stats?.event_count || _cache.length,
     index_timestamp: data.generated_at || null,
   };
@@ -323,7 +324,7 @@ function shortlistBoost(event, rankingTerms) {
 /** GET /api/events */
 async function handleEvents(url, env) {
   const p = url.searchParams;
-  const date        = p.get("date");        // "2026-03-14"
+  const date        = p.get("date");        // "2027-03-15"
   const category    = p.get("category");    // partial match
   const venue       = p.get("venue");       // partial match on venue name
   const type        = p.get("type");        // exact: panel, showcase, screening …
@@ -392,10 +393,12 @@ async function handleShortlist(url, env) {
   const snapshot = await getSnapshot(env);
   const events = snapshot.events;
   const dates = [...new Set(events.map((e) => e.date).filter((d) => d && d !== "unknown"))].sort();
+  // Events SXSW has not scheduled yet are ranked together under date: null.
+  if (events.some((e) => !e.date)) dates.push(null);
   const days = [];
 
   for (const date of dates) {
-    const dayEvents = events.filter((e) => e.date === date);
+    const dayEvents = events.filter((e) => (e.date || null) === date);
     let usedQuery = preset.primary_query;
     let usedMode = preset.primary_mode;
     let hits = dayEvents
@@ -449,7 +452,7 @@ async function handleShortlist(url, env) {
     topic: preset.slug,
     topic_label: topicRaw,
     per_day: perDay,
-    festival_year: snapshot.festival_year || 2026,
+    festival_year: snapshot.festival_year,
     index_timestamp: snapshot.index_timestamp,
     generated_at: new Date().toISOString(),
     days,
@@ -461,8 +464,8 @@ async function handleHealth(env) {
   const snapshot = await getSnapshot(env);
   return json({
     status: "ok",
-    service: "sxsw-2026-schedule-api",
-    festival_year: snapshot.festival_year || 2026,
+    service: `sxsw-${snapshot.festival_year}-schedule-api`,
+    festival_year: snapshot.festival_year,
     event_count: snapshot.events.length,
     index_timestamp: snapshot.index_timestamp,
     cache_ttl_seconds: CACHE_TTL,
@@ -481,7 +484,7 @@ async function handleEventById(id, env) {
 
 /** GET /api/dates */
 async function handleDates(env) {
-  const events = await getEvents(env);
+  const { events, festival_year, festival_dates } = await getSnapshot(env);
   const counts = {};
   for (const e of events) {
     const d = e.date || "unknown";
@@ -491,7 +494,8 @@ async function handleDates(env) {
     .filter(([d]) => d !== "unknown")
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, event_count]) => ({ date, event_count }));
-  return json({ festival_year: 2026, dates });
+  // undated_event_count: events whose date SXSW has not announced yet (date is null)
+  return json({ festival_year, festival_dates, undated_event_count: counts.unknown || 0, dates });
 }
 
 /** GET /api/venues?name= */
@@ -548,23 +552,33 @@ async function handleContributors(url, env) {
 }
 
 /** GET /api/openapi.json */
-function handleOpenApi(url) {
+async function handleOpenApi(url, env) {
   const base = `${url.protocol}//${url.host}`;
+  const { events, festival_year: year, festival_dates: range } = await getSnapshot(env);
+  const dates = [...new Set(events.map((e) => e.date).filter(Boolean))].sort();
+  const undated = events.filter((e) => !e.date).length;
+  const firstDate = dates[0] || range?.start || `${year}-03-15`;
+  const lastDate = dates[dates.length - 1] || range?.end || firstDate;
+  const sample = events.find((e) => e.event_type === "panel" && e.contributors[0]?.name) || events[0];
+  const speaker = sample?.contributors[0]?.name || "Smith";
+  const undatedNote = undated
+    ? ` ${undated} events have no date yet because SXSW has not announced it (date, start_time and end_time are null); a date filter excludes them.`
+    : "";
   const spec = {
     openapi: "3.1.0",
     info: {
-      title: "SXSW 2026 Schedule API",
-      description: "Query the SXSW 2026 festival schedule. All 2790 events across March 12–18, 2026. Data refreshed daily from schedule.sxsw.com.",
+      title: `SXSW ${year} Schedule API`,
+      description: `Query the SXSW ${year} festival schedule. ${events.length} events, ${firstDate} through ${lastDate}.${undatedNote} Data refreshed daily from schedule.sxsw.com.`,
       version: "1.0.0",
       "x-agents-json": `${base}/agents.json`,
       "x-llms-txt": `${base}/llms.txt`,
     },
-    servers: [{ url: `${base}/api`, description: "SXSW 2026 Schedule API" }],
+    servers: [{ url: `${base}/api`, description: `SXSW ${year} Schedule API` }],
     "x-example-urls": [
       `${base}/api/health`,
       `${base}/api/dates`,
-      `${base}/api/events?date=2026-03-14&q=AI&q_mode=any&limit=50`,
-      `${base}/api/events?date=2026-03-14&q=AI+developer+tooling&q_mode=all&limit=50`,
+      `${base}/api/events?date=${firstDate}&q=AI&q_mode=any&limit=50`,
+      `${base}/api/events?date=${firstDate}&q=AI+developer+tooling&q_mode=all&limit=50`,
       `${base}/api/shortlist?topic=ai-developer-tooling&per_day=5`,
     ],
     paths: {
@@ -574,17 +588,17 @@ function handleOpenApi(url) {
           summary: "Search and filter events",
           description: "Returns events matching all supplied filters. All params optional and combinable. NOTE: 'category' is a format label (Panel, Rock, Mentor Session, etc.) — use 'q' for topic search. q_mode controls token behavior (any/all/phrase). Results paginated (default 50, max 200).",
           parameters: [
-            { name: "date", in: "query", schema: { type: "string", example: "2026-03-14" }, description: "Festival date (YYYY-MM-DD). One of: 2026-03-12 through 2026-03-18." },
+            { name: "date", in: "query", schema: { type: "string", example: firstDate }, description: `Festival date (YYYY-MM-DD), ${firstDate} through ${lastDate}.${undatedNote}` },
             { name: "category", in: "query", schema: { type: "string", example: "Mentor Session" }, description: "Partial match on category (case-insensitive). Category is a format label: Panel, Rock, Mentor Session, Presentation, Documentary Feature, etc. Use /api/categories for the full list. Use 'q' for topic-based search." },
             { name: "venue", in: "query", schema: { type: "string", example: "Hilton" }, description: "Partial match on venue name (case-insensitive)." },
             { name: "type", in: "query", schema: { type: "string", enum: ["panel","showcase","screening","networking","party","activation","exhibition","comedy_event","lounge","special_event","registration"] }, description: "Exact match on event_type." },
-            { name: "contributor", in: "query", schema: { type: "string", example: "Carmen Simon" }, description: "Partial match on contributor/speaker/artist name." },
+            { name: "contributor", in: "query", schema: { type: "string", example: speaker }, description: "Partial match on contributor/speaker/artist name." },
             { name: "q", in: "query", schema: { type: "string", example: "artificial intelligence developer tooling" }, description: "Full-text search across event name, category, venue, and contributor names. Tokenized with synonym normalization." },
             { name: "q_mode", in: "query", schema: { type: "string", enum: ["any", "all", "phrase"], default: "any" }, description: "Search mode: any token, all tokens, or phrase match." },
             { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 200 }, description: "Max results to return." },
             { name: "offset", in: "query", schema: { type: "integer", default: 0 }, description: "Pagination offset." },
           ],
-          "x-agent-example-url": `${base}/api/events?date=2026-03-14&q=AI&q_mode=any&limit=50`,
+          "x-agent-example-url": `${base}/api/events?date=${firstDate}&q=AI&q_mode=any&limit=50`,
           responses: {
             "200": {
               description: "Matching events",
@@ -601,11 +615,11 @@ function handleOpenApi(url) {
                         count: 50,
                         results: [
                           {
-                            event_id: "PP1162244",
-                            name: "The New Lab Partner: AI and Future Scientific Discovery",
-                            date: "2026-03-14",
-                            event_type: "panel",
-                            official_url: "https://schedule.sxsw.com/2026/events/PP1162244",
+                            event_id: sample?.event_id,
+                            name: sample?.name,
+                            date: sample?.date,
+                            event_type: sample?.event_type,
+                            official_url: sample?.official_url,
                             score: 11,
                             matched_terms: ["ai"],
                             matched_fields: ["name"],
@@ -642,7 +656,7 @@ function handleOpenApi(url) {
         get: {
           operationId: "getEvent",
           summary: "Get a single event by ID",
-          parameters: [{ name: "event_id", in: "path", required: true, schema: { type: "string", example: "PP1162244" } }],
+          parameters: [{ name: "event_id", in: "path", required: true, schema: { type: "string", example: sample?.event_id } }],
           responses: {
             "200": { description: "Event object", content: { "application/json": { schema: { "$ref": "#/components/schemas/Event" } } } },
             "404": { description: "Not found" },
@@ -689,8 +703,8 @@ function handleOpenApi(url) {
         get: {
           operationId: "searchContributors",
           summary: "Find speakers, artists, or performers by name",
-          parameters: [{ name: "name", in: "query", required: true, schema: { type: "string", example: "Carmen Simon" }, description: "Partial match on contributor name." }],
-          "x-agent-example-url": `${base}/api/contributors?name=Carmen+Simon`,
+          parameters: [{ name: "name", in: "query", required: true, schema: { type: "string", example: speaker }, description: "Partial match on contributor name." }],
+          "x-agent-example-url": `${base}/api/contributors?name=${encodeURIComponent(speaker)}`,
           responses: { "200": { description: "Matching contributors with their events" } },
         },
       },
@@ -702,7 +716,7 @@ function handleOpenApi(url) {
           properties: {
             event_id: { type: "string" },
             name: { type: "string" },
-            date: { type: "string", format: "date" },
+            date: { type: "string", format: "date", nullable: true, description: "Null until SXSW announces the date." },
             start_time: { type: "string", format: "date-time", nullable: true },
             end_time: { type: "string", format: "date-time", nullable: true },
             event_type: { type: "string" },
@@ -745,7 +759,7 @@ function handleOpenApi(url) {
           properties: {
             event_id: { type: "string" },
             name: { type: "string" },
-            date: { type: "string", format: "date" },
+            date: { type: "string", format: "date", nullable: true, description: "Null until SXSW announces the date." },
             start_time: { type: "string", format: "date-time", nullable: true },
             end_time: { type: "string", format: "date-time", nullable: true },
             event_type: { type: "string" },
@@ -759,7 +773,7 @@ function handleOpenApi(url) {
         ShortlistDay: {
           type: "object",
           properties: {
-            date: { type: "string", format: "date" },
+            date: { type: "string", format: "date", nullable: true, description: "Null until SXSW announces the date." },
             query_used: { type: "string" },
             q_mode_used: { type: "string" },
             total_candidates: { type: "integer" },
@@ -826,7 +840,7 @@ export async function onRequest({ request, env }) {
 
     try {
       // /api/openapi.json
-      if (path === "/openapi.json") return handleOpenApi(url);
+      if (path === "/openapi.json") return handleOpenApi(url, env);
 
       // /api/dates
       if (path === "/dates") return handleDates(env);

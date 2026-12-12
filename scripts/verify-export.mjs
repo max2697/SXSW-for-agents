@@ -10,8 +10,7 @@ const VERIFY_API_CONTRACT = String(process.env.VERIFY_API_CONTRACT || "1") !== "
 const PARITY_SAMPLE_SIZE = Math.max(1, Number(process.env.PARITY_SAMPLE_SIZE || 8));
 const API_MAX_LATENCY_MS = Math.max(100, Number(process.env.API_MAX_LATENCY_MS || 2000));
 const BASE_URL = "https://schedule.sxsw.com";
-const YEAR = Number(process.env.SXSW_YEAR || 2026);
-const USER_AGENT = "sxsw-2026-agent-schedule-verifier/1.0 (+https://schedule.sxsw.com)";
+const USER_AGENT = "sxsw-agent-schedule-verifier/1.0 (+https://schedule.sxsw.com)";
 
 function sha256(input) {
   return createHash("sha256").update(input).digest("hex");
@@ -92,8 +91,8 @@ function pickSessionCookie(setCookie) {
   return first.split(";")[0]?.trim() || null;
 }
 
-async function getCsrfSession() {
-  const response = await fetch(`${BASE_URL}/?year=${YEAR}`, {
+async function getCsrfSession(year) {
+  const response = await fetch(`${BASE_URL}/?year=${year}`, {
     headers: { "user-agent": USER_AGENT }
   });
   if (!response.ok) {
@@ -116,9 +115,9 @@ async function fetchJson(url, options = {}) {
   return await response.json();
 }
 
-async function fetchSourceIndex() {
-  const { token, cookie } = await getCsrfSession();
-  return await fetchJson(`${BASE_URL}/${YEAR}/search`, {
+async function fetchSourceIndex(year) {
+  const { token, cookie } = await getCsrfSession(year);
+  return await fetchJson(`${BASE_URL}/${year}/search`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -130,13 +129,13 @@ async function fetchSourceIndex() {
       term: "",
       filters: [],
       models: ["event"],
-      hash: `sxsw-${YEAR}-agent-export-verify`
+      hash: `sxsw-${year}-agent-export-verify`
     })
   });
 }
 
-async function fetchSourceEvent(eventId) {
-  return await fetchJson(`${BASE_URL}/api/web/${YEAR}/events/${encodeURIComponent(eventId)}`, {
+async function fetchSourceEvent(year, eventId) {
+  return await fetchJson(`${BASE_URL}/api/web/${year}/events/${encodeURIComponent(eventId)}`, {
     headers: { "user-agent": USER_AGENT }
   });
 }
@@ -158,7 +157,7 @@ function summarizeCounts(records) {
 }
 
 async function verifySourceParity(manifest, fullById) {
-  const sourceIndex = await fetchSourceIndex();
+  const sourceIndex = await fetchSourceIndex(manifest.festival_year);
   const hits = Array.isArray(sourceIndex.hits) ? sourceIndex.hits : [];
   const sourceIds = Array.from(
     new Set(
@@ -192,7 +191,7 @@ async function verifySourceParity(manifest, fullById) {
   ];
 
   for (const eventId of sampleIds) {
-    const sourceEvent = await fetchSourceEvent(eventId);
+    const sourceEvent = await fetchSourceEvent(manifest.festival_year, eventId);
     const localEvent = fullById.get(eventId);
     if (!localEvent) {
       fail(`Source parity sample missing local event ${eventId}`);
@@ -210,8 +209,22 @@ async function verifySourceParity(manifest, fullById) {
   return { sourceCount: sourceIds.length, sampleChecked: sampleIds.length };
 }
 
-async function verifyApiContract() {
+async function verifyApiContract(full, fullRaw) {
   const { onRequest } = await import("../functions/api/[[path]].js");
+
+  // The API loads its snapshot from the deployed site. Serve the local build instead,
+  // so this checks what is about to be published and not what is already live.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init) =>
+    String(input).endsWith("/schedule.json.gz") ? new Response(fullRaw) : realFetch(input, init);
+  try {
+    return await checkApiResponses(onRequest, full);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+async function checkApiResponses(onRequest, full) {
 
   async function callApi(path) {
     const started = Date.now();
@@ -242,8 +255,32 @@ async function verifyApiContract() {
   ensureIso("api.health.now", health.body?.now);
   ensureIso("api.health.index_timestamp", health.body?.index_timestamp);
 
+  if (health.body.festival_year !== full.festival_year) {
+    fail(`API /health festival_year mismatch: expected ${full.festival_year}, got ${health.body.festival_year}`);
+  }
+  if (health.body.event_count !== full.events.length) {
+    fail(`API /health event_count mismatch: expected ${full.events.length}, got ${health.body.event_count}`);
+  }
+
+  const dates = await callApi("/dates");
+  const datedCount = dates.body.dates.reduce((sum, day) => sum + day.event_count, 0);
+  if (datedCount + dates.body.undated_event_count !== full.events.length) {
+    fail(`API /dates does not account for all events: ${datedCount} dated, ${dates.body.undated_event_count} undated`);
+  }
+  for (const day of dates.body.dates) {
+    const result = await callApi(`/events?date=${day.date}&limit=1`);
+    if (result.body.total !== day.event_count) {
+      fail(`API date filter mismatch for ${day.date}: expected ${day.event_count}, got ${result.body.total}`);
+    }
+  }
+
+  const spec = await callApi("/openapi.json");
+  if (!spec.body?.info?.title?.includes(String(full.festival_year))) {
+    fail(`OpenAPI title does not mention ${full.festival_year}: ${spec.body?.info?.title}`);
+  }
+
   // Warm-cache call above should make this representative endpoint latency stable.
-  const events = await callApi("/events?date=2026-03-14&q=AI&q_mode=any&limit=20");
+  const events = await callApi("/events?q=AI&q_mode=any&limit=20");
   if (events.latencyMs > API_MAX_LATENCY_MS) {
     fail(`API latency exceeded for /events: ${events.latencyMs}ms > ${API_MAX_LATENCY_MS}ms`);
   }
@@ -252,6 +289,9 @@ async function verifyApiContract() {
   }
   if (!Array.isArray(events.body?.results) || events.body.results.length === 0) {
     fail("Expected non-empty result set for known /api/events query");
+  }
+  if (!events.body.results[0].official_url?.includes(`/${full.festival_year}/events/`)) {
+    fail(`official_url is not for ${full.festival_year}: ${events.body.results[0].official_url}`);
   }
 
   const shortlist = await callApi("/shortlist?topic=ai-developer-tooling&per_day=3");
@@ -265,7 +305,7 @@ async function verifyApiContract() {
   ensureIso("shortlist.index_timestamp", shortlist.body.index_timestamp);
 
   for (const day of shortlist.body.days) {
-    if (!day?.date) fail("shortlist day missing date");
+    if (day?.date === undefined) fail("shortlist day missing date");
     if (!Array.isArray(day.results)) fail(`shortlist day ${day.date} missing results array`);
     if (day.results.length > 3) fail(`shortlist day ${day.date} exceeded per_day limit`);
     for (const item of day.results) {
@@ -418,7 +458,7 @@ async function main() {
 
   let apiResult = null;
   if (VERIFY_API_CONTRACT) {
-    apiResult = await verifyApiContract();
+    apiResult = await verifyApiContract(full, fullRaw);
   }
 
   console.log("Verification passed");
