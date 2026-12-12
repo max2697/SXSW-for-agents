@@ -1,4 +1,4 @@
-# SXSW 2026 Agent-First Schedule — robots.txt
+# SXSW 2027 Agent-First Schedule — robots.txt
 # Agent and AI crawlers are explicitly welcomed to all data feeds.
 # See /llms.txt for LLM-specific guidance.
 # See /agents.json for the machine-readable ingestion contract.

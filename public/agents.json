@@ -1,19 +1,19 @@
 {
   "agent_contract_version": "1.1.0",
-  "generated_at": "2026-10-21T14:23:48.732Z",
-  "festival_year": 2026,
+  "generated_at": "2026-12-12T04:11:02.347Z",
+  "festival_year": 2027,
   "purpose": "Agent-first SXSW schedule feed from official source",
   "freshness": {
     "refresh_mode": "manual",
     "refresh_cadence_target": "daily",
-    "last_successful_refresh_at": "2026-10-21T14:23:48.732Z",
-    "source_snapshot_at": "2026-03-26T20:21:00.000Z",
-    "expected_next_refresh_by": "2026-10-22T14:23:48.732Z",
-    "stale_after": "2026-10-25T14:23:48.732Z",
+    "last_successful_refresh_at": "2026-12-12T04:11:02.347Z",
+    "source_snapshot_at": "2026-12-11T18:33:00.000Z",
+    "expected_next_refresh_by": "2026-12-13T04:11:02.347Z",
+    "stale_after": "2026-12-16T04:11:02.347Z",
     "data_staleness": {
       "is_stale": false,
       "status": "fresh",
-      "source_snapshot_age_hours": 5010
+      "source_snapshot_age_hours": 9.6
     }
   },
   "compatibility": {
@@ -39,7 +39,7 @@
     "canonical_templates": {
       "event_page_path": "/schedule/event/{event_id}.html",
       "date_page_path": "/schedule/date/{date}.html",
-      "official_event_url": "https://schedule.sxsw.com/2026/events/{event_id}",
+      "official_event_url": "https://schedule.sxsw.com/2027/events/{event_id}",
       "venue_entity_id": "venue:{venue.id}",
       "contributor_entity_id": "contributor:{contributors[].entity_id|contributors[].id}"
     },
@@ -69,8 +69,8 @@
       "health": "https://sxsw.0fn.net/api/health",
       "dates": "https://sxsw.0fn.net/api/dates",
       "shortlist_ai_developer_tooling": "https://sxsw.0fn.net/api/shortlist?topic=ai-developer-tooling&per_day=5",
-      "events_ai_any": "https://sxsw.0fn.net/api/events?date=2026-03-14&q=AI&q_mode=any&limit=200",
-      "events_ai_dev_tooling_all": "https://sxsw.0fn.net/api/events?date=2026-03-14&q=AI+developer+tooling&q_mode=all&limit=200"
+      "events_ai_any": "https://sxsw.0fn.net/api/events?date=2027-03-15&q=AI&q_mode=any&limit=200",
+      "events_ai_dev_tooling_all": "https://sxsw.0fn.net/api/events?date=2027-03-15&q=AI+developer+tooling&q_mode=all&limit=200"
     },
     "note": "Query API returns filtered results <10 KB. No bulk download needed for most queries."
   },
@@ -108,10 +108,10 @@
     "system": "Official SXSW schedule website",
     "base_url": "https://schedule.sxsw.com",
     "endpoints": [
-      "/2026/search",
-      "/api/web/2026/events/{event_id}"
+      "/2027/search",
+      "/api/web/2027/events/{event_id}"
     ],
-    "source_snapshot_at": "2026-03-26T20:21:00.000Z",
+    "source_snapshot_at": "2026-12-11T18:33:00.000Z",
     "extraction_notes": "Event IDs are discovered from official search index; event records are hydrated from official detail endpoint."
   }
 }

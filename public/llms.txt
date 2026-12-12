@@ -1,6 +1,8 @@
-# SXSW 2026 Agent-First Schedule
+# SXSW 2027 Agent-First Schedule
 
-> 4321 events across March 12–18, 2026. Sourced daily from schedule.sxsw.com.
+> 484 events, festival dates March 15–21, 2027. Sourced daily from schedule.sxsw.com.
+>
+> 484 of 484 events have no date or time yet because SXSW has not announced them. Their date, start_time and end_time are null.
 
 ## Query API (Use This)
 
@@ -8,15 +10,15 @@ A search API returns filtered results in <10 KB. No bulk downloads.
 
 - [OpenAPI spec](https://sxsw.0fn.net/api/openapi.json) — import into ChatGPT, Claude, LangChain, or any OpenAPI-aware agent
 - `https://sxsw.0fn.net/api/shortlist?topic=ai-developer-tooling&per_day=5` — one-call daily shortlist for agentic search
-- `https://sxsw.0fn.net/api/events?date=2026-03-14&q=AI&q_mode=any&limit=200` — broad topic search on a specific day
-- `https://sxsw.0fn.net/api/events?date=2026-03-14&q=AI+developer+tooling&q_mode=all&limit=200` — strict all-term matching
+- `https://sxsw.0fn.net/api/events?date=2027-03-15&q=AI&q_mode=any&limit=200` — broad topic search on a specific day
+- `https://sxsw.0fn.net/api/events?date=2027-03-15&q=AI+developer+tooling&q_mode=all&limit=200` — strict all-term matching
 - `https://sxsw.0fn.net/api/events?venue=Hilton&type=panel` — venue + format filter
-- `https://sxsw.0fn.net/api/events?contributor=Carmen+Simon` — find sessions by speaker/artist
-- `https://sxsw.0fn.net/api/events/PP1162244` — single event by ID
+- `https://sxsw.0fn.net/api/events?contributor=Joanna+Lepore` — find sessions by speaker/artist
+- `https://sxsw.0fn.net/api/events/PP1150986` — single event by ID
 - `https://sxsw.0fn.net/api/dates` — festival dates with event counts
 - `https://sxsw.0fn.net/api/venues?name=Hilton` — venue lookup
 - `https://sxsw.0fn.net/api/categories` — all categories (format labels: Panel, Rock, Mentor Session, etc.)
-- `https://sxsw.0fn.net/api/contributors?name=Simon` — speaker/artist search
+- `https://sxsw.0fn.net/api/contributors?name=Joanna+Lepore` — speaker/artist search
 - `https://sxsw.0fn.net/api/health` — health + current index timestamp
 
 Note: `category` is a format label (Panel, Rock, Mentor Session…), not a topic. Use `q=` with `q_mode=` for topic search. If a strict query returns zero, retry with `q=AI&q_mode=any`.
@@ -31,9 +33,9 @@ All API responses are JSON, CORS-enabled, always <10 KB.
 
 ## Data Freshness
 
-Last built: 2026-10-21T14:23:48.732Z
-Source snapshot: 2026-03-26T20:21:00.000Z
-Expected next refresh: 2026-10-22T14:23:48.732Z
+Last built: 2026-12-12T04:11:02.347Z
+Source snapshot: 2026-12-11T18:33:00.000Z
+Expected next refresh: 2026-12-13T04:11:02.347Z
 
 ## Key Fields
 
