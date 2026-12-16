@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1.0",
-  "generated_at": "2026-12-15T06:06:37.786Z",
+  "generated_at": "2026-12-16T04:07:05.514Z",
   "festival_year": 2027,
   "festival_dates": {
     "start": "2027-03-15",
@@ -19,14 +19,14 @@
   "freshness": {
     "refresh_mode": "manual",
     "refresh_cadence_target": "daily",
-    "last_successful_refresh_at": "2026-12-15T06:06:37.786Z",
+    "last_successful_refresh_at": "2026-12-16T04:07:05.514Z",
     "source_snapshot_at": "2026-12-11T18:33:00.000Z",
-    "expected_next_refresh_by": "2026-12-16T06:06:37.786Z",
-    "stale_after": "2026-12-19T06:06:37.786Z",
+    "expected_next_refresh_by": "2026-12-17T04:07:05.514Z",
+    "stale_after": "2026-12-20T04:07:05.514Z",
     "data_staleness": {
       "is_stale": false,
       "status": "fresh",
-      "source_snapshot_age_hours": 83.6
+      "source_snapshot_age_hours": 105.6
     }
   },
   "compatibility": {
@@ -59,10 +59,10 @@
     "slug_policy": "Non-alphanumeric characters are replaced with underscores."
   },
   "stats": {
-    "event_count": 484,
-    "field_count": 77,
+    "event_count": 486,
+    "field_count": 78,
     "failed_event_ids": [],
-    "undated_event_count": 484,
+    "undated_event_count": 486,
     "date_range": {
       "start": null,
       "end": null
@@ -121,6 +121,7 @@
     "reserved",
     "search_conversions",
     "short_program",
+    "showcases",
     "slido_url",
     "sort",
     "source",
@@ -148,10 +149,10 @@
     "youtube_id"
   ],
   "changes": {
-    "generated_at": "2026-12-15T06:06:37.786Z",
-    "baseline_generated_at": "2026-12-14T00:31:02.803Z",
-    "total": 484,
-    "added": 484,
+    "generated_at": "2026-12-16T04:07:05.514Z",
+    "baseline_generated_at": "2026-12-15T06:06:37.786Z",
+    "total": 486,
+    "added": 486,
     "modified": 0,
     "removed": 0,
     "cancelled": 0,

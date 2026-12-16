@@ -1,8 +1,8 @@
 # SXSW 2027 Agent-First Schedule
 
-> 484 events, festival dates March 15–21, 2027. Sourced daily from schedule.sxsw.com.
+> 486 events, festival dates March 15–21, 2027. Sourced daily from schedule.sxsw.com.
 >
-> 484 of 484 events have no date or time yet because SXSW has not announced them. Their date, start_time and end_time are null.
+> 486 of 486 events have no date or time yet because SXSW has not announced them. Their date, start_time and end_time are null.
 
 ## Query API (Use This)
 
@@ -33,9 +33,9 @@ All API responses are JSON, CORS-enabled, always <10 KB.
 
 ## Data Freshness
 
-Last built: 2026-12-15T06:06:37.786Z
+Last built: 2026-12-16T04:07:05.514Z
 Source snapshot: 2026-12-11T18:33:00.000Z
-Expected next refresh: 2026-12-16T06:06:37.786Z
+Expected next refresh: 2026-12-17T04:07:05.514Z
 
 ## Key Fields
 
