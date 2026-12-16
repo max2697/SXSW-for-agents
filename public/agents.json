@@ -1,19 +1,19 @@
 {
   "agent_contract_version": "1.1.0",
-  "generated_at": "2026-12-16T04:07:05.514Z",
+  "generated_at": "2026-12-16T19:17:17.811Z",
   "festival_year": 2027,
   "purpose": "Agent-first SXSW schedule feed from official source",
   "freshness": {
     "refresh_mode": "manual",
     "refresh_cadence_target": "daily",
-    "last_successful_refresh_at": "2026-12-16T04:07:05.514Z",
+    "last_successful_refresh_at": "2026-12-16T19:17:17.811Z",
     "source_snapshot_at": "2026-12-11T18:33:00.000Z",
-    "expected_next_refresh_by": "2026-12-17T04:07:05.514Z",
-    "stale_after": "2026-12-20T04:07:05.514Z",
+    "expected_next_refresh_by": "2026-12-17T19:17:17.811Z",
+    "stale_after": "2026-12-20T19:17:17.811Z",
     "data_staleness": {
       "is_stale": false,
       "status": "fresh",
-      "source_snapshot_age_hours": 105.6
+      "source_snapshot_age_hours": 120.7
     }
   },
   "compatibility": {
