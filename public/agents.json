@@ -1,19 +1,19 @@
 {
   "agent_contract_version": "1.1.0",
-  "generated_at": "2026-12-17T15:37:36.700Z",
+  "generated_at": "2026-12-18T15:36:07.805Z",
   "festival_year": 2027,
   "purpose": "Agent-first SXSW schedule feed from official source",
   "freshness": {
     "refresh_mode": "manual",
     "refresh_cadence_target": "daily",
-    "last_successful_refresh_at": "2026-12-17T15:37:36.700Z",
-    "source_snapshot_at": "2026-12-11T18:33:00.000Z",
-    "expected_next_refresh_by": "2026-12-18T15:37:36.700Z",
-    "stale_after": "2026-12-21T15:37:36.700Z",
+    "last_successful_refresh_at": "2026-12-18T15:36:07.805Z",
+    "source_snapshot_at": "2026-12-17T23:32:00.000Z",
+    "expected_next_refresh_by": "2026-12-19T15:36:07.805Z",
+    "stale_after": "2026-12-22T15:36:07.805Z",
     "data_staleness": {
       "is_stale": false,
       "status": "fresh",
-      "source_snapshot_age_hours": 141.1
+      "source_snapshot_age_hours": 16.1
     }
   },
   "compatibility": {
@@ -111,7 +111,7 @@
       "/2027/search",
       "/api/web/2027/events/{event_id}"
     ],
-    "source_snapshot_at": "2026-12-11T18:33:00.000Z",
+    "source_snapshot_at": "2026-12-17T23:32:00.000Z",
     "extraction_notes": "Event IDs are discovered from official search index; event records are hydrated from official detail endpoint."
   }
 }
