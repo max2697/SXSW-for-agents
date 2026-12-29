@@ -33,9 +33,9 @@ All API responses are JSON, CORS-enabled, always <10 KB.
 
 ## Data Freshness
 
-Last built: 2026-12-28T19:45:06.846Z
+Last built: 2026-12-29T16:57:29.272Z
 Source snapshot: 2026-12-18T18:06:00.000Z
-Expected next refresh: 2026-12-29T19:45:06.846Z
+Expected next refresh: 2026-12-30T16:57:29.272Z
 
 ## Key Fields
 
