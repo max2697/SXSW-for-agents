@@ -1,6 +1,6 @@
 {
   "schema_version": "1.1.0",
-  "generated_at": "2026-12-30T18:59:57.398Z",
+  "generated_at": "2026-12-31T16:58:33.045Z",
   "festival_year": 2027,
   "festival_dates": {
     "start": "2027-03-15",
@@ -19,14 +19,14 @@
   "freshness": {
     "refresh_mode": "manual",
     "refresh_cadence_target": "daily",
-    "last_successful_refresh_at": "2026-12-30T18:59:57.398Z",
+    "last_successful_refresh_at": "2026-12-31T16:58:33.045Z",
     "source_snapshot_at": "2026-12-18T18:06:00.000Z",
-    "expected_next_refresh_by": "2026-12-31T18:59:57.398Z",
-    "stale_after": "2027-01-03T18:59:57.398Z",
+    "expected_next_refresh_by": "2027-01-01T16:58:33.045Z",
+    "stale_after": "2027-01-04T16:58:33.045Z",
     "data_staleness": {
       "is_stale": false,
       "status": "fresh",
-      "source_snapshot_age_hours": 288.9
+      "source_snapshot_age_hours": 310.9
     }
   },
   "compatibility": {
@@ -149,8 +149,8 @@
     "youtube_id"
   ],
   "changes": {
-    "generated_at": "2026-12-30T18:59:57.398Z",
-    "baseline_generated_at": "2026-12-29T16:57:29.272Z",
+    "generated_at": "2026-12-31T16:58:33.045Z",
+    "baseline_generated_at": "2026-12-30T18:59:57.398Z",
     "total": 488,
     "added": 488,
     "modified": 0,
